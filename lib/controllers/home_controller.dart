@@ -23,13 +23,17 @@ class HomeController extends GetxController {
   final message = RxString('');
 
   Future<void> fetchUser({bool refresh = false}) async {
-    page = refresh ? 1 : page;
-
-    if (page == null) return;
-
-    if (page == 1) {}
-
     try {
+      isLoading.value = true;
+      message.value = '';
+
+      if (refresh) {
+        page = 1;
+        usersState.clear();
+      }
+
+      if (page == null) return;
+
       final responseStr = await _assetLoader.loadString(
         'assets/json/dummy_users_$page.json',
       );
@@ -38,20 +42,21 @@ class HomeController extends GetxController {
       final data = responseJson['data'] as List<dynamic>;
       final result = data.map((user) => UserModel.fromJson(user)).toList();
 
-      page = (data.length == page) ? null : (page ?? 1) + 1;
-
-      if (result.isEmpty) {
-        if (refresh) {
-          isLoading.value = false;
-          usersState.value = [];
-          return;
-        }
-        usersState.value = result;
+      if (result.isEmpty || result.length < limit) {
+        page = null;
       } else {
-        usersState.assignAll([...usersState, ...result]);
+        page = (page ?? 1) + 1;
+      }
+
+      if (refresh) {
+        usersState.assignAll(result);
+      } else {
+        usersState.addAll(result);
       }
     } catch (e) {
       message.value = 'Failed to fetch users';
+    } finally {
+      isLoading.value = false;
     }
   }
 }
